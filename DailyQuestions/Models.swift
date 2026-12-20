@@ -8,10 +8,13 @@ final class DailyQuestion {
     fileprivate(set) var text: String
     private(set) var createdDay: String
     fileprivate(set) var archivedDay: String?
+    /// What has to be true to answer Yes. Empty when the question has no finish line.
+    fileprivate(set) var doneWhen: String = ""
 
-    fileprivate init(text: String, createdDay: String) {
+    fileprivate init(text: String, doneWhen: String, createdDay: String) {
         id = UUID()
         self.text = text
+        self.doneWhen = doneWhen
         self.createdDay = createdDay
     }
 }
@@ -37,6 +40,7 @@ final class DailyAnswer {
 
 enum StoreError: LocalizedError, Equatable {
     case emptyQuestion
+    case finishLineTooLong
     case unknownQuestion
     case archivedQuestion
     case weekend
@@ -46,6 +50,7 @@ enum StoreError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .emptyQuestion: "Enter a question."
+        case .finishLineTooLong: "Keep how you'll know you're done to \(DailyStore.doneWhenLimit) characters or fewer."
         case .unknownQuestion: "This question is not available."
         case .archivedQuestion: "This question is archived."
         case .weekend: "Questions can only be answered Monday through Friday."
@@ -86,6 +91,7 @@ enum LocalDay {
 @MainActor
 @Observable
 final class DailyStore {
+    nonisolated static let doneWhenLimit = 140
     let container: ModelContainer
     private(set) var questions: [DailyQuestion] = []
     private(set) var answers: [DailyAnswer] = []
@@ -105,8 +111,8 @@ final class DailyStore {
         try refresh()
     }
 
-    func createQuestion(_ text: String, now: Date = Date()) throws -> DailyQuestion {
-        let question = DailyQuestion(text: try validText(text), createdDay: LocalDay.key(for: now))
+    func createQuestion(_ text: String, doneWhen: String = "", now: Date = Date()) throws -> DailyQuestion {
+        let question = DailyQuestion(text: try validText(text), doneWhen: try validDoneWhen(doneWhen), createdDay: LocalDay.key(for: now))
         context.insert(question)
         try save()
         questions.append(question)
@@ -114,11 +120,19 @@ final class DailyStore {
         return question
     }
 
-    func updateQuestion(_ question: DailyQuestion, text: String) throws {
+    /// Updates wording and, when `doneWhen` is given, the finish line. Pass nil to keep the saved finish line.
+    func updateQuestion(_ question: DailyQuestion, text: String, doneWhen: String? = nil) throws {
         try requireActive(question)
+        let newText = try validText(text)
+        let newDoneWhen = try doneWhen.map(validDoneWhen) ?? question.doneWhen
         let originalText = question.text
-        question.text = try validText(text)
-        try save { question.text = originalText }
+        let originalDoneWhen = question.doneWhen
+        question.text = newText
+        question.doneWhen = newDoneWhen
+        try save {
+            question.text = originalText
+            question.doneWhen = originalDoneWhen
+        }
         sortQuestions()
     }
 
@@ -148,6 +162,12 @@ final class DailyStore {
     private func validText(_ text: String) throws -> String {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw StoreError.emptyQuestion }
+        return text
+    }
+
+    private func validDoneWhen(_ text: String) throws -> String {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count <= Self.doneWhenLimit else { throw StoreError.finishLineTooLong }
         return text
     }
 

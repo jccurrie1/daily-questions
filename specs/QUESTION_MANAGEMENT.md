@@ -22,6 +22,7 @@ Open the desktop window from the menu bar panel to manage questions and view per
 6. As the user, I want to view archived questions, so that I can inspect their recorded answers.
 7. As the user, I want changes to survive a restart and appear in the menu bar, so that both views use the same records.
 8. As the user, I want to select a question and open its performance, so that I can inspect weekly answers.
+9. As the user, I want to write how I will know I am done, so that answering Yes or No is a quick check against something I decided earlier.
 
 ## Implementation Decisions
 
@@ -29,10 +30,12 @@ Open the desktop window from the menu bar panel to manage questions and view per
 - Use the latest Liquid Glass sidebar with blurred wallpaper visible through it. Main content stays opaque and neutral. Use the approved character logo and Questions/Analytics navigation. No Today navigation.
 - Command+B opens or closes the desktop sidebar. Preserve the original sidebar design and native toggle button. Do not display Command+B shortcut text or add a menu command that advertises it.
 - The question list has Active and Archived views. New questions are active. The editor provides Save Changes and Cancel; active questions also have Archive.
-- Questions use one expandable list. Selecting a row opens its editor below the title and closes the previous row. Selecting the open row collapses it. New questions open automatically. Archived rows show read-only wording and View performance. Keep actions near the field and announce each row's expanded or collapsed state to accessibility tools.
-- Each question has a stable identifier, current text, creation date, and archive state/date. Answers refer to its stable identifier.
+- Questions use the Option A writing-surface layout: a list on the left shows each question with its finish line (or "No finish line yet") underneath, and the selected question opens as a page on the right. The page shows the question as a large editable title and "How will I know I'm done?" as a larger text area below it, with View analytics and Archive at the top and Cancel and Save Changes at the bottom. With nothing selected, the first question in the list is shown. New questions are selected automatically. Archived questions show read-only wording and finish line, and View analytics.
+- Each question has a stable identifier, current text, an optional finish line ("How will I know I'm done?", up to 140 characters, empty when unset), creation date, and archive state/date. Answers refer to its stable identifier.
+- The finish line is shown only where questions are managed. It does not appear in the menu bar panel.
 - All questions use Yes/No and the fixed Monday–Friday schedule. Creating a question does not create earlier answers.
 - Reject empty or whitespace-only text. On save failure, keep entered text and show a factual error.
+- Save Changes saves wording and finish line together, and Cancel restores both. Finish lines are trimmed; longer than 140 characters is rejected.
 - Editing updates the existing question's wording everywhere, including historical reports. Keep its identifier and answers. Do not create wording versions or rewrite answers.
 - Archiving removes the question from active lists and daily prompts. Keep the question and all answers in storage. Archived questions remain selectable for performance review.
 - Do not provide Delete controls, delete menu items, or permanent question deletion. Archive uses neutral styling.

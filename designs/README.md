@@ -46,7 +46,7 @@ This example has two Yes answers, one No, and two unanswered questions: 3 of 5 a
 
 Use Questions and Analytics navigation. Active and Archived lists keep archived question history accessible. Save Changes updates wording; Cancel discards the edit; Archive stops future prompts and preserves data. No Delete control. View performance opens the selected question's report. Archived records are viewable; restore is outside the MVP.
 
-Use the selected third [question-selection concept](question-selection/README.md): one list with an editor inside the expanded row. Only one question opens at a time; selecting it again collapses it. Keep the sidebar and existing question behavior.
+The desktop Questions page uses Option A, the writing surface, from the ["How will I know I'm done?" design canvas](https://claude.ai/artifact/TKpvJFaZQAizGwbWAPBuaP): a question list on the left with each finish line underneath, and the selected question on the right as a large editable title with "How will I know I'm done?" below it. The finish line is not shown in the menu bar. The image below is the earlier expand-in-place design, kept for history; the [question-selection concepts](question-selection/README.md) are superseded on the Mac.
 
 ![Questions with an editor inside the selected row](question-selection/expand-in-place.png)
 

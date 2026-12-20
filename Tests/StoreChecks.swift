@@ -8,7 +8,7 @@ struct StoreChecks {
         try checkStore(inMemory: true)
         try checkPersistence()
         try checkFailedSaves()
-        print("Store checks passed: dates, validation, immutable answers, archiving, disk persistence, and failed-save rollback/retry.")
+        print("Store checks passed: dates, validation, immutable answers, archiving, finish lines, disk persistence, and failed-save rollback/retry.")
     }
 
     @MainActor
@@ -30,8 +30,8 @@ struct StoreChecks {
             precondition(readOnly.savedAnswer(for: question, day: "2026-09-21") == nil)
             precondition(!readOnly.container.mainContext.hasChanges)
             expectSaveFailure { try readOnly.answer(question, value: false, now: monday) }
-            expectSaveFailure { try readOnly.updateQuestion(question, text: "Unsaved wording") }
-            precondition(question.text == "Original wording")
+            expectSaveFailure { try readOnly.updateQuestion(question, text: "Unsaved wording", doneWhen: "Unsaved finish line") }
+            precondition(question.text == "Original wording" && question.doneWhen.isEmpty)
             precondition(!readOnly.container.mainContext.hasChanges)
             expectSaveFailure { try readOnly.archiveQuestion(question, now: monday) }
             precondition(question.archivedDay == nil)
@@ -43,7 +43,7 @@ struct StoreChecks {
         let retry = try DailyStore(storageURL: url)
         let question = retry.questions[0]
         precondition(question.text == "Original wording" && question.archivedDay == nil)
-        precondition(retry.answers.isEmpty)
+        precondition(retry.answers.isEmpty && question.doneWhen.isEmpty)
         try retry.answer(question, value: false, now: monday)
         precondition(retry.savedAnswer(for: question, day: "2026-09-21")?.value == false)
         let reopened = try DailyStore(storageURL: url)
@@ -107,10 +107,17 @@ struct StoreChecks {
         try expect(.alreadyAnswered) { try store.answer(question, value: false, now: monday) }
         precondition(store.answers.count == 2)
         precondition(store.savedAnswer(for: question, day: "2026-09-21")?.value == true)
+        precondition(question.doneWhen.isEmpty)
         try expect(.emptyQuestion) { try store.updateQuestion(question, text: "\t") }
         precondition(question.text == "Work on app?")
+        try expect(.finishLineTooLong) { try store.updateQuestion(question, text: "Build app?", doneWhen: String(repeating: "x", count: 141)) }
+        precondition(question.text == "Work on app?" && question.doneWhen.isEmpty)
+        try store.updateQuestion(question, text: "Build app?", doneWhen: "  One feature merged. \n")
+        precondition(question.id == id && question.text == "Build app?" && question.doneWhen == "One feature merged.")
         try store.updateQuestion(question, text: "Build app?")
-        precondition(question.id == id && question.text == "Build app?")
+        precondition(question.doneWhen == "One feature merged.")
+        try expect(.finishLineTooLong) { _ = try store.createQuestion("Long?", doneWhen: String(repeating: "x", count: 141), now: monday) }
+        precondition(store.questions.count == 2)
         precondition(store.savedAnswer(for: question, day: "2026-09-21")?.value == true)
         try expect(.beforeCreation) { try store.answer(question, value: false, now: date(2026, 9, 18)) }
         try expect(.weekend) { try store.answer(question, value: false, now: date(2026, 9, 26)) }
@@ -137,7 +144,7 @@ struct StoreChecks {
         let reopened = try DailyStore(storageURL: url)
         precondition(reopened.questions.count == 2 && reopened.answers.count == 3)
         let archived = reopened.questions.first { $0.text == "Build app?" }!
-        precondition(archived.archivedDay == "2026-09-22")
+        precondition(archived.archivedDay == "2026-09-22" && archived.doneWhen == "One feature merged.")
         precondition(reopened.savedAnswer(for: archived, day: "2026-09-21")?.value == true)
         precondition(reopened.savedAnswer(for: archived, day: "2026-09-22")?.value == false)
         let active = reopened.questions.first { $0.text == "Read?" }!
