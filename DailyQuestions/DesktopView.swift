@@ -34,6 +34,9 @@ struct DesktopView: View {
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Palette.sidebar.ignoresSafeArea())
+
             .navigationSplitViewColumnWidth(min: 210, ideal: 230, max: 260)
         } detail: {
             Group {
@@ -61,17 +64,7 @@ struct DesktopView: View {
         .frame(minWidth: 950, minHeight: 610)
         .foregroundStyle(Palette.ink)
         .background {
-            Button("") {
-                guard !sidebarToggling else { return }
-                sidebarToggling = true
-                withAnimation(.smooth) {
-                    sidebarVisibility = sidebarVisibility == .detailOnly ? .all : .detailOnly
-                }
-                Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(0.5))
-                    sidebarToggling = false
-                }
-            }
+            Button("", action: toggleSidebar)
             .keyboardShortcut("b", modifiers: .command)
             .frame(width: 0, height: 0)
             .opacity(0)
@@ -86,6 +79,18 @@ struct DesktopView: View {
         }
     }
 
+    private func toggleSidebar() {
+        guard !sidebarToggling else { return }
+        sidebarToggling = true
+        withAnimation(.smooth) {
+            sidebarVisibility = sidebarVisibility == .detailOnly ? .all : .detailOnly
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.5))
+            sidebarToggling = false
+        }
+    }
+
     private var visibleQuestions: [DailyQuestion] {
         store.questions.filter { ($0.archivedDay != nil) == showArchived }
     }
@@ -95,11 +100,13 @@ struct DesktopView: View {
         visibleQuestions.first { $0.id == selectedID } ?? visibleQuestions.first
     }
 
+    /// The Questions header and the page's buttons live in the window toolbar, like Claude's,
+    /// so they line up with the window controls and the line below meets the bottom of the title bar.
     private var questionBrowser: some View {
         HStack(spacing: 0) {
             questionList
                 .frame(width: 300)
-            Divider()
+            Divider().ignoresSafeArea(.container, edges: .top)
             Group {
                 if let question = shownQuestion {
                     QuestionPage(question: question, store: store) {
@@ -117,25 +124,31 @@ struct DesktopView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Palette.surface)
+        }
+        .overlay(alignment: .top) { Divider() }
+        .toolbar {
+            // The title is plain text; the + is a standard toolbar button, like View analytics and
+            // Archive. The title's width keeps the + at the list column's right edge. With the
+            // sidebar hidden the title starts after the window controls, so it has less room.
+            ToolbarItem(placement: .navigation) {
+                Text("Questions")
+                    .font(.system(size: 20, weight: .bold))
+                    .frame(width: sidebarVisibility == .detailOnly ? 148 : 246, alignment: .leading)
+            }
+            .sharedBackgroundVisibility(.hidden)
+            ToolbarItem(placement: .navigation) {
+                Button { creating = true } label: {
+                    Label("New Question", systemImage: "plus")
+                }
+                .help("New Question")
+                .keyboardShortcut("n", modifiers: .command)
+            }
         }
     }
 
     private var questionList: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Questions").font(.system(size: 22, weight: .bold))
-                Spacer()
-                Button { creating = true } label: {
-                    Image(systemName: "plus")
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
-                .help("New Question")
-                .accessibilityLabel("New Question")
-                .keyboardShortcut("n", modifiers: .command)
-            }
-            .padding(.top, 22)
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
             Picker("Question status", selection: $showArchived) {
                 Text("Active").tag(false)
                 Text("Archived").tag(true)
@@ -169,11 +182,12 @@ struct DesktopView: View {
                 }
             }
             .scrollIndicators(.never)
+            }
+            .padding(14)
         }
-        .padding(.horizontal, 14)
-        .padding(.bottom, 14)
     }
 }
+
 
 /// Option A: the selected question as a writing surface, with its finish line below.
 private struct QuestionPage: View {
@@ -185,6 +199,7 @@ private struct QuestionPage: View {
     @State private var doneWhen: String
     @State private var error: String?
     @FocusState private var titleFocused: Bool
+    @FocusState private var doneFocused: Bool
 
     init(question: DailyQuestion, store: DailyStore, onPerformance: @escaping () -> Void, onArchive: @escaping () -> Void) {
         self.question = question
@@ -200,21 +215,6 @@ private struct QuestionPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                if !isActive {
-                    Text("Archived").font(.callout).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button("View analytics", action: onPerformance)
-                if isActive {
-                    Button("Archive") {
-                        do { try store.archiveQuestion(question); onArchive() }
-                        catch { self.error = error.localizedDescription }
-                    }
-                }
-            }
-            .padding(.horizontal, 24).padding(.vertical, 14)
-            Divider()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 36) {
@@ -227,7 +227,7 @@ private struct QuestionPage: View {
                                 .lineLimit(1...4)
                                 .accessibilityIdentifier("questionText")
                                 .focused($titleFocused)
-                            Divider()
+                                .inputBox(focused: titleFocused) { titleFocused = true }
                         } else {
                             Text(question.text)
                                 .font(.system(size: 30, weight: .bold))
@@ -244,15 +244,13 @@ private struct QuestionPage: View {
                                 .lineLimit(3...8)
                                 .accessibilityLabel("How will I know I\u{2019}m done?")
                                 .accessibilityIdentifier("doneWhenText")
+                                .focused($doneFocused)
+                                .inputBox(focused: doneFocused) { doneFocused = true }
                                 .onChange(of: doneWhen) {
                                     if doneWhen.count > DailyStore.doneWhenLimit {
                                         doneWhen = String(doneWhen.prefix(DailyStore.doneWhenLimit))
                                     }
                                 }
-                            Text("\(doneWhen.count) / \(DailyStore.doneWhenLimit)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .accessibilityLabel("\(doneWhen.count) of \(DailyStore.doneWhenLimit) characters")
                         } else {
                             Text(question.doneWhen.isEmpty ? "No finish line" : question.doneWhen)
                                 .font(.system(size: 20))
@@ -270,7 +268,6 @@ private struct QuestionPage: View {
             }
 
             if isActive {
-                Divider()
                 HStack(spacing: 10) {
                     Spacer()
                     Button("Cancel") {
@@ -296,6 +293,28 @@ private struct QuestionPage: View {
             }
         }
         .tint(Palette.ink)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                if !isActive {
+                    Text("Archived").font(.callout).foregroundStyle(.secondary)
+                }
+                // Same icon as Analytics in the sidebar, where this button leads.
+                Button(action: onPerformance) {
+                    Label("View analytics", systemImage: "chart.bar.xaxis")
+                }
+                .help("View analytics")
+                if isActive {
+                    // Mail's archive icon; toolbars show the icon and keep the name for VoiceOver.
+                    Button {
+                        do { try store.archiveQuestion(question); onArchive() }
+                        catch { self.error = error.localizedDescription }
+                    } label: {
+                        Label("Archive", systemImage: "archivebox")
+                    }
+                    .help("Archive")
+                }
+            }
+        }
         .task {
             // macOS focuses the first text field when the page appears, selecting the whole
             // question so the next keystroke would replace it. Start with nothing focused.
@@ -366,5 +385,21 @@ private struct NewQuestionSheet: View {
         .padding(28).frame(width: 420)
         .tint(Palette.ink)
         .onAppear { focused = true }
+    }
+}
+
+private extension View {
+    /// A visible field box for the page's editable text, so it reads as an input. The border
+    /// turns ink while typing. Clicking the box's padding focuses the field too.
+    func inputBox(focused: Bool, focus: @escaping () -> Void) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12)
+        return frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Palette.surface, in: shape)
+            .overlay(shape.strokeBorder(focused ? Palette.ink : Palette.border, lineWidth: focused ? 2 : 1))
+            .contentShape(shape)
+            .onTapGesture(perform: focus)
+            .animation(.easeOut(duration: 0.12), value: focused)
     }
 }

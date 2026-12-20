@@ -7,7 +7,7 @@ Use the images below for the original MVP. The selected expandable question list
 - Archive questions and retain their history. Never delete them.
 - Editing question wording updates labels in all reports without changing saved answers.
 - Saved answers are read-only, including today's answers.
-- Use a Liquid Glass desktop sidebar and opaque neutral main content.
+- Use a solid desktop sidebar one step off the main content: a little darker in light mode, a little lighter in dark mode. The question list and the page beside it share one background, separated by a thin vertical line. The list's header and the page's action buttons sit in the window's title bar, level with the window controls, as in Claude. A single horizontal line runs under both at the bottom of the title bar; there are no other horizontal lines on the page.
 
 Keep copy short and factual. No motivational text or streaks. Red is for app errors only, with explanatory text. Archive, No, missing answers, and saved states use neutral styling. Native macOS window controls retain system colors.
 
@@ -23,16 +23,17 @@ Use the neutral light palette shown in the [Mononote app preview](https://www.di
 
 | Role | Color | Use |
 | --- | --- | --- |
-| App background | `#F5F5F5` | Opaque main content and menu bar panel; sidebar uses Liquid Glass. |
+| App background | `#F5F5F5` (dark `#1A1A1A`) | Main content, including the question list and the page beside it, and the menu bar panel. |
+| Sidebar | `#EDEDED` (dark `#262626`) | Solid desktop sidebar. |
 | Surface | `#FAFAFA` | Cards and fields. |
 | Primary text and accent | `#1A1A1A` | Headings, body text, primary buttons, selected answers, chart marks, and app icon background. |
 | Text on accent | `#FFFFFF` | Labels and glyphs on charcoal fills. |
 | Secondary text | `#666666` | Supporting labels and inactive icons. |
 | Border and track | `#DEDEDE` | Dividers, subtle borders, and progress tracks. |
-| Selection background | `#E5E5E5` | Neutral badges; sidebar selection uses a translucent glass highlight. |
+| Selection background | `#E5E5E5` | Neutral badges and the selected question in the list. |
 | Error | System red | App errors only, with explanatory text. |
 
-Use this palette throughout app-owned controls, charts, badges, and the app icon. Do not use blue or green as app accents. Selected Yes and No controls use the same charcoal treatment; labels identify the answer. Use Liquid Glass in the desktop sidebar, allowing blurred wallpaper colors through while keeping labels readable. Main content remains opaque and neutral. Respect system accessibility preferences for reduced transparency. The wallpaper, other apps' Dock icons, and native macOS window controls retain their system colors.
+Use this palette throughout app-owned controls, charts, badges, and the app icon. Do not use blue or green as app accents. Selected Yes and No controls use the same charcoal treatment; labels identify the answer. The desktop sidebar is solid, not translucent, so its colour does not shift with the wallpaper. Main content is opaque and neutral. Colours go one way from left to right: the sidebar stands apart and everything to its right shares the app background. Every colour has a dark mode value in the asset catalog; the [design canvas](https://claude.ai/artifact/TKpvJFaZQAizGwbWAPBuaP) shows each board in light and dark. The wallpaper, other apps' Dock icons, and native macOS window controls retain their system colors.
 
 ## Menu bar
 

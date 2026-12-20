@@ -4,6 +4,8 @@ enum Palette {
     static let ink = Color("Ink")
     static let background = Color("Background")
     static let surface = Color("Surface")
+    /// Solid Mac sidebar: a step darker than the content in light mode, a step lighter in dark mode.
+    static let sidebar = Color("Sidebar")
     static let border = Color("Border")
     static let selection = Color("Selection")
     static let onInk = Color("OnInk")
